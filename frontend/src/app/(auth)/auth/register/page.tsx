@@ -107,7 +107,7 @@ export default function RegisterPage() {
                 </div>
 
                 <p className="text-xs tracking-wide text-white/45">
-                    MADE FOR DELHI NCR · © {new Date().getFullYear()} DILLIDERA
+                    MADE FOR DELHI NCR · © 2027 DILLIDERA
                 </p>
             </section>
 

@@ -113,7 +113,7 @@ export default function MarketingFooter() {
 
                 <div className="mt-10 flex flex-col gap-3 border-t border-border pt-5 sm:mt-12 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-xs text-muted-foreground">
-                        © {new Date().getFullYear()} DILLIDERA. All rights reserved.
+                        © 2027 DILLIDERA. All rights reserved.
                     </p>
 
                     <p lang="hi" className="text-xs text-muted-foreground">
