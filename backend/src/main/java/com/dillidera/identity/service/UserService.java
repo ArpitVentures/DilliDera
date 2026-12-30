@@ -9,8 +9,11 @@ import com.dillidera.identity.repository.RoleRepository;
 import com.dillidera.identity.repository.UserRepository;
 import com.dillidera.identity.repository.UserRoleRepository;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.dillidera.common.exception.ConflictException;
 
 import java.util.Locale;
 
@@ -23,15 +26,18 @@ public class UserService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final UserRoleRepository userRoleRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public UserService(
             UserRepository userRepository,
             RoleRepository roleRepository,
-            UserRoleRepository userRoleRepository
+            UserRoleRepository userRoleRepository,
+            PasswordEncoder passwordEncoder
     ) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.userRoleRepository = userRoleRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional
@@ -39,57 +45,45 @@ public class UserService {
 
         String fullName = request.fullName().trim();
 
-        String email = request.email() == null
-                ? null
-                : request.email().trim().toLowerCase(Locale.ROOT);
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
 
         String phoneNumber = request.phoneNumber() == null
+                || request.phoneNumber().isBlank()
                 ? null
                 : request.phoneNumber().trim();
 
-        if ((email == null || email.isBlank())
-                && (phoneNumber == null || phoneNumber.isBlank())) {
-            throw new IllegalArgumentException(
-                    "Either email or phone number is required"
-            );
-        }
-
-        // Check duplicate email.
-        if (email != null && !email.isBlank()
-                && userRepository.existsByEmailIgnoreCase(email)) {
-            throw new IllegalArgumentException(
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ConflictException(
                     "An account with this email already exists"
             );
         }
 
-        // Check duplicate phone number.
-        if (phoneNumber != null && !phoneNumber.isBlank()
+        if (phoneNumber != null
                 && userRepository.existsByPhoneNumber(phoneNumber)) {
-            throw new IllegalArgumentException(
+            throw new ConflictException(
                     "An account with this phone number already exists"
             );
         }
 
-        // Find the default TENANT role.
         Role tenantRole = roleRepository.findByRoleName(DEFAULT_ROLE)
                 .orElseThrow(() -> new IllegalStateException(
                         "Default TENANT role was not found"
                 ));
 
-        // Create the user.
         User user = new User(
                 fullName,
-                email == null || email.isBlank() ? null : email,
-                phoneNumber == null || phoneNumber.isBlank()
-                        ? null
-                        : phoneNumber
+                email,
+                phoneNumber
         );
 
-        // Save user first to generate its UUID.
+        String passwordHash = passwordEncoder.encode(request.password());
+
+        user.setPasswordHash(passwordHash);
+
         User savedUser = userRepository.save(user);
 
-        // Assign the default TENANT role.
         UserRole userRole = new UserRole(savedUser, tenantRole);
+
         userRoleRepository.save(userRole);
 
         return UserResponse.from(savedUser);
