@@ -3,6 +3,7 @@ package com.dillidera.verification.service;
 import com.dillidera.verification.entity.VerificationOtp;
 import com.dillidera.verification.generator.OtpGenerator;
 import com.dillidera.verification.repository.VerificationOtpRepository;
+import com.dillidera.common.exception.OtpRateLimitExceededException;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -48,6 +49,15 @@ public class OtpService {
         );
     }
 
+    @Transactional(readOnly = true)
+    public VerificationOtp getOtpById(UUID otpId) {
+        if (otpId == null) {
+            return null;
+        }
+
+        return otpRepository.findById(otpId).orElse(null);
+    }
+
     @Transactional
     public GeneratedOtp generateOtp(UUID userId, String purpose) {
 
@@ -66,11 +76,23 @@ public class OtpService {
         if (existingOtp.isPresent()) {
             VerificationOtp previous = existingOtp.get();
 
-            if (previous.getCreatedAt() != null &&
-                    now.isBefore(previous.getCreatedAt().plus(RESEND_COOLDOWN))) {
-                throw new IllegalStateException(
-                        "Please wait before requesting another OTP"
-                );
+            if (previous.getCreatedAt() != null) {
+
+                Instant cooldownEndsAt =
+                        previous.getCreatedAt().plus(RESEND_COOLDOWN);
+
+                if (now.isBefore(cooldownEndsAt)) {
+
+                    long retryAfterSeconds = Math.max(
+                            1,
+                            Duration.between(now, cooldownEndsAt).getSeconds()
+                    );
+
+                    throw new OtpRateLimitExceededException(
+                            "Please wait before requesting another OTP",
+                            retryAfterSeconds
+                    );
+                }
             }
 
             otpRepository.invalidateOtp(previous.getId(), now);

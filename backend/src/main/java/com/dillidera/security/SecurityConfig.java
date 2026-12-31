@@ -14,10 +14,12 @@ public class SecurityConfig {
             throws Exception {
 
         http
-                // API endpoints and their access rules
+
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
-                                "/api/v1/users/register"
+                                "/api/v1/users/register",
+                                "/api/v1/users/verify-phone",
+                                "/api/v1/users/resend-otp"
                         ).permitAll()
 
                         .requestMatchers("/actuator/health").permitAll()
@@ -25,16 +27,13 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
 
-                // Stateless REST API configuration
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
 
-                // Disable default browser-based authentication
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
 
-                // CSRF disabled for our initial stateless API setup.
                 .csrf(csrf -> csrf.disable());
 
         return http.build();

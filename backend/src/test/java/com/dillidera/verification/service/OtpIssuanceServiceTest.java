@@ -1,5 +1,6 @@
 package com.dillidera.verification.service;
 
+import com.dillidera.common.exception.OtpRateLimitExceededException;
 import com.dillidera.verification.delivery.OtpChannel;
 import com.dillidera.verification.delivery.OtpDeliveryService;
 
@@ -18,7 +19,7 @@ import static org.mockito.Mockito.*;
 class OtpIssuanceServiceTest {
 
     @Mock
-    private OtpService otpService;
+    private OtpPreparationService otpPreparationService;
 
     @Mock
     private OtpDeliveryService otpDeliveryService;
@@ -38,7 +39,7 @@ class OtpIssuanceServiceTest {
         otpId = UUID.randomUUID();
 
         otpIssuanceService = new OtpIssuanceService(
-                otpService,
+                otpPreparationService,
                 otpDeliveryService
         );
     }
@@ -46,7 +47,7 @@ class OtpIssuanceServiceTest {
     @Test
     void shouldGenerateAndDeliverOtpSuccessfully() {
 
-        when(otpService.generateOtp(userId, PURPOSE))
+        when(otpPreparationService.prepareOtp(userId, OtpChannel.SMS, PURPOSE))
                 .thenReturn(new GeneratedOtp(otpId, OTP));
 
         UUID issuedOtpId = otpIssuanceService.issueOtp(
@@ -58,7 +59,9 @@ class OtpIssuanceServiceTest {
 
         assertEquals(otpId, issuedOtpId);
 
-        verify(otpService).generateOtp(userId, PURPOSE);
+        verify(otpPreparationService).prepareOtp(
+                userId, OtpChannel.SMS, PURPOSE
+        );
 
         verify(otpDeliveryService).deliverOtp(
                 OtpChannel.SMS,
@@ -69,9 +72,30 @@ class OtpIssuanceServiceTest {
     }
 
     @Test
-    void shouldNotDeliverOtpWhenGenerationFails() {
+    void shouldNotDeliverOtpWhenRateLimitExceeded() {
 
-        when(otpService.generateOtp(userId, PURPOSE))
+        when(otpPreparationService.prepareOtp(userId, OtpChannel.SMS, PURPOSE))
+                .thenThrow(new OtpRateLimitExceededException(
+                        "Too many OTP requests", 120
+                ));
+
+        assertThrows(
+                OtpRateLimitExceededException.class,
+                () -> otpIssuanceService.issueOtp(
+                        userId,
+                        OtpChannel.SMS,
+                        DESTINATION,
+                        PURPOSE
+                )
+        );
+
+        verifyNoInteractions(otpDeliveryService);
+    }
+
+    @Test
+    void shouldNotDeliverOtpWhenPreparationFails() {
+
+        when(otpPreparationService.prepareOtp(userId, OtpChannel.SMS, PURPOSE))
                 .thenThrow(new IllegalStateException("OTP generation failed"));
 
         assertThrows(
@@ -90,7 +114,7 @@ class OtpIssuanceServiceTest {
     @Test
     void shouldPropagateDeliveryFailure() {
 
-        when(otpService.generateOtp(userId, PURPOSE))
+        when(otpPreparationService.prepareOtp(userId, OtpChannel.SMS, PURPOSE))
                 .thenReturn(new GeneratedOtp(otpId, OTP));
 
         doThrow(new IllegalStateException("Delivery failed"))
@@ -112,14 +136,14 @@ class OtpIssuanceServiceTest {
                 )
         );
 
-        verify(otpService).generateOtp(userId, PURPOSE);
-        verify(otpService).invalidateOtp(otpId);
+        verify(otpPreparationService).prepareOtp(userId, OtpChannel.SMS, PURPOSE);
+        verify(otpPreparationService).invalidateOtp(otpId);
     }
 
     @Test
     void shouldPreserveDeliveryFailureWhenInvalidationFails() {
 
-        when(otpService.generateOtp(userId, PURPOSE))
+        when(otpPreparationService.prepareOtp(userId, OtpChannel.SMS, PURPOSE))
                 .thenReturn(new GeneratedOtp(otpId, OTP));
 
         IllegalStateException deliveryException =
@@ -138,7 +162,7 @@ class OtpIssuanceServiceTest {
                 );
 
         doThrow(invalidationException)
-                .when(otpService)
+                .when(otpPreparationService)
                 .invalidateOtp(otpId);
 
         IllegalStateException thrownException = assertThrows(

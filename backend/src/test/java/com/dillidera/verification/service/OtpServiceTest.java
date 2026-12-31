@@ -4,6 +4,8 @@ import com.dillidera.verification.entity.VerificationOtp;
 import com.dillidera.verification.generator.OtpGenerator;
 import com.dillidera.verification.repository.VerificationOtpRepository;
 
+import com.dillidera.common.exception.OtpRateLimitExceededException;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -257,10 +259,12 @@ class OtpServiceTest {
                 ))
                 .thenReturn(Optional.of(recentOtp));
 
-        assertThrows(
-                IllegalStateException.class,
+        OtpRateLimitExceededException exception = assertThrows(
+                OtpRateLimitExceededException.class,
                 () -> otpService.generateOtp(userId, PURPOSE)
         );
+
+        assertTrue(exception.getRetryAfterSeconds() > 0);
 
         verifyNoInteractions(otpGenerator);
         verify(otpRepository, never()).save(any());

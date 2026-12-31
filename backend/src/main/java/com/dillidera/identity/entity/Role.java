@@ -17,7 +17,7 @@ public class Role {
     private String description;
 
     protected Role() {
-        // Required by JPA
+
     }
 
     public Short getId() {

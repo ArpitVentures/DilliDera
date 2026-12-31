@@ -21,7 +21,7 @@ public class User {
     @Column(name = "phone_number", length = 20)
     private String phoneNumber;
 
-    @Column(name = "password_hash", nullable = false, length = 255)
+    @Column(name = "password_hash", length = 255)
     private String passwordHash;
 
     @Column(name = "email_verified_at")
@@ -48,6 +48,23 @@ public class User {
         this.fullName = fullName;
         this.email = email;
         this.phoneNumber = phoneNumber;
+    }
+
+    public void markPhoneVerified() {
+        if (this.accountStatus != AccountStatus.PENDING_VERIFICATION) {
+            throw new IllegalStateException(
+                    "Only pending accounts can be activated through phone verification"
+            );
+        }
+
+        if (this.phoneVerifiedAt != null) {
+            throw new IllegalStateException(
+                    "Phone number is already verified"
+            );
+        }
+
+        this.phoneVerifiedAt = Instant.now();
+        this.accountStatus = AccountStatus.ACTIVE;
     }
 
     public void setPasswordHash(String passwordHash) {

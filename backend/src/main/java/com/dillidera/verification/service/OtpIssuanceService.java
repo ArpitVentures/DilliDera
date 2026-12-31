@@ -1,3 +1,4 @@
+
 package com.dillidera.verification.service;
 
 import com.dillidera.verification.delivery.OtpChannel;
@@ -10,14 +11,14 @@ import java.util.UUID;
 @Service
 public class OtpIssuanceService {
 
-    private final OtpService otpService;
+    private final OtpPreparationService otpPreparationService;
     private final OtpDeliveryService otpDeliveryService;
 
     public OtpIssuanceService(
-            OtpService otpService,
+            OtpPreparationService otpPreparationService,
             OtpDeliveryService otpDeliveryService
     ) {
-        this.otpService = otpService;
+        this.otpPreparationService = otpPreparationService;
         this.otpDeliveryService = otpDeliveryService;
     }
 
@@ -27,7 +28,11 @@ public class OtpIssuanceService {
             String destination,
             String purpose
     ) {
-        GeneratedOtp generatedOtp = otpService.generateOtp(userId, purpose);
+        GeneratedOtp generatedOtp = otpPreparationService.prepareOtp(
+                userId,
+                channel,
+                purpose
+        );
 
         try {
             otpDeliveryService.deliverOtp(
@@ -39,7 +44,9 @@ public class OtpIssuanceService {
         } catch (RuntimeException deliveryException) {
 
             try {
-                otpService.invalidateOtp(generatedOtp.otpId());
+                otpPreparationService.invalidateOtp(
+                        generatedOtp.otpId()
+                );
             } catch (RuntimeException invalidationException) {
                 deliveryException.addSuppressed(invalidationException);
             }

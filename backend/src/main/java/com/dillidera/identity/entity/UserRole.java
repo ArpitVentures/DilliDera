@@ -25,7 +25,7 @@ public class UserRole {
     private Instant assignedAt;
 
     protected UserRole() {
-        // Required by JPA
+
     }
 
     public UserRole(User user, Role role) {
