@@ -1,13 +1,19 @@
 package com.dillidera.identity.controller;
 
+import com.dillidera.auth.filter.JwtAuthenticationFilter;
 import com.dillidera.identity.dto.RegistrationResponse;
 import com.dillidera.identity.dto.ResendOtpResponse;
 import com.dillidera.identity.entity.AccountStatus;
-import com.dillidera.identity.service.RegistrationService;
-import com.dillidera.identity.service.PhoneVerificationService;
 import com.dillidera.identity.service.OtpResendService;
+import com.dillidera.identity.service.PhoneVerificationService;
+import com.dillidera.identity.service.RegistrationService;
 import com.dillidera.security.SecurityConfig;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +25,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -29,6 +37,9 @@ class UserControllerIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @MockitoBean
     private RegistrationService registrationService;
@@ -42,6 +53,17 @@ class UserControllerIntegrationTest {
     private final UUID userId = UUID.randomUUID();
     private final UUID verificationId = UUID.randomUUID();
     private final UUID newVerificationId = UUID.randomUUID();
+
+    @BeforeEach
+    void setUp() throws Exception {
+        doAnswer(invocation -> {
+            ServletRequest request = invocation.getArgument(0);
+            ServletResponse response = invocation.getArgument(1);
+            FilterChain chain = invocation.getArgument(2);
+            chain.doFilter(request, response);
+            return null;
+        }).when(jwtAuthenticationFilter).doFilter(any(), any(), any());
+    }
 
     @Test
     void register_shouldReturnCreated_whenRequestIsValid() throws Exception {
