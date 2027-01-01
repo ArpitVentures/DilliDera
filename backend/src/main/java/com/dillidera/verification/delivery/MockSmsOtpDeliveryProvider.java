@@ -24,9 +24,10 @@ public class MockSmsOtpDeliveryProvider implements OtpDeliveryProvider {
             String purpose
     ) {
         log.info(
-                "Mock SMS delivery triggered. Destination: {}, Purpose: {}",
+                "[DEV ONLY] Mock SMS | Destination: {} | Purpose: {} | OTP: {}",
                 destination,
-                purpose
+                purpose,
+                otp
         );
     }
 }
