@@ -105,6 +105,7 @@ class AuthenticationServiceTest {
 
         assertEquals(300, response.expiresInSeconds());
         assertTrue(response.maskedPhoneNumber().endsWith("3210"));
+        assertEquals(verificationId, response.verificationId());
 
         verify(otpIssuanceService).issueOtp(
                 userId,
@@ -126,6 +127,7 @@ class AuthenticationServiceTest {
                 );
 
         assertEquals(300, response.expiresInSeconds());
+        assertNotNull(response.verificationId());
 
         verifyNoInteractions(otpIssuanceService);
     }
@@ -141,9 +143,12 @@ class AuthenticationServiceTest {
         when(userRepository.findByPhoneNumber(FULL_PHONE))
                 .thenReturn(Optional.of(user));
 
-        authenticationService.requestLoginOtp(
-                new LoginOtpRequest(PHONE)
-        );
+        LoginOtpResponse response =
+                authenticationService.requestLoginOtp(
+                        new LoginOtpRequest(PHONE)
+                );
+
+        assertNotNull(response.verificationId());
 
         verifyNoInteractions(otpIssuanceService);
     }
@@ -159,9 +164,12 @@ class AuthenticationServiceTest {
         when(userRepository.findByPhoneNumber(FULL_PHONE))
                 .thenReturn(Optional.of(user));
 
-        authenticationService.requestLoginOtp(
-                new LoginOtpRequest(PHONE)
-        );
+        LoginOtpResponse response =
+                authenticationService.requestLoginOtp(
+                        new LoginOtpRequest(PHONE)
+                );
+
+        assertNotNull(response.verificationId());
 
         verifyNoInteractions(otpIssuanceService);
     }

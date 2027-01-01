@@ -9,16 +9,17 @@ import com.dillidera.identity.entity.User;
 import com.dillidera.identity.repository.UserRepository;
 import com.dillidera.identity.repository.UserRoleRepository;
 import com.dillidera.verification.delivery.OtpChannel;
+import com.dillidera.verification.entity.VerificationOtp;
 import com.dillidera.verification.service.OtpIssuanceService;
 import com.dillidera.verification.service.OtpPurpose;
 import com.dillidera.verification.service.OtpService;
-import com.dillidera.verification.entity.VerificationOtp;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -60,28 +61,29 @@ public class AuthenticationService {
         User user = userRepository.findByPhoneNumber(phoneNumber)
                 .orElse(null);
 
-        if (user == null ||
-                user.getAccountStatus() != AccountStatus.ACTIVE ||
-                user.getPhoneVerifiedAt() == null) {
+        UUID verificationId;
 
-            return new LoginOtpResponse(
-                    "If an eligible account exists, a verification code will be sent.",
-                    maskPhoneNumber(phoneNumber),
-                    OTP_EXPIRY_SECONDS
+        if (user != null
+                && user.getAccountStatus() == AccountStatus.ACTIVE
+                && user.getPhoneVerifiedAt() != null) {
+
+            verificationId = otpIssuanceService.issueOtp(
+                    user.getId(),
+                    OtpChannel.SMS,
+                    user.getPhoneNumber(),
+                    OtpPurpose.LOGIN
             );
+
+        } else {
+
+            verificationId = UUID.randomUUID();
         }
 
-        otpIssuanceService.issueOtp(
-                user.getId(),
-                OtpChannel.SMS,
-                user.getPhoneNumber(),
-                OtpPurpose.LOGIN
-        );
-
         return new LoginOtpResponse(
-                "If an eligible account exists, a verification code will be sent.",
+                "If the account is eligible, an OTP has been sent.",
                 maskPhoneNumber(phoneNumber),
-                OTP_EXPIRY_SECONDS
+                OTP_EXPIRY_SECONDS,
+                verificationId
         );
     }
 
